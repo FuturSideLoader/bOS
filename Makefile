@@ -11,7 +11,7 @@ kernel:
 	mkdir -p $(BUILD_DIR)
 	nasm -f elf64 boot/x86_64/boot.asm -o $(BUILD_DIR)/boot.o
 	cargo +nightly build \
-		-Zbuild-std=core,compiler_builtins \
+		-Zbuild-std=core,alloc,compiler_builtins \
 		-Zbuild-std-features=compiler-builtins-mem \
 		-Zjson-target-spec \
 		--target $(TARGET)

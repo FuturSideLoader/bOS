@@ -71,13 +71,22 @@ pub fn init() {
         IDT[13].set_handler_with_error_code(general_protection_fault_handler);
         IDT[14].set_handler_with_error_code(page_fault_handler);
 
+        IDT[32].set_handler(timer_interrupt_handler);
+
         let pointer = IdtPointer {
             limit: core::mem::size_of::<[IdtEntry; 256]>() as u16 - 1,
             base: core::ptr::addr_of!(IDT) as u64,
         };
 
         core::arch::asm!("lidt [{}]", in(reg) &pointer);
+
+        IDT[33].set_handler(keyboard_interrupt_handler);
     }
+}
+
+extern "x86-interrupt" fn timer_interrupt_handler(_stack_frame: &mut InterruptStackFrame) {
+    crate::arch::x86_64::pit::tick();
+    crate::arch::x86_64::pic::notify_end_of_interrupt(32);
 }
 
 extern "x86-interrupt" fn divide_by_zero_handler(_stack_frame: &mut InterruptStackFrame) {
@@ -135,4 +144,9 @@ fn exception_screen(name: &str) -> ! {
     vga::print(name);
 
     arch::halt_loop();
+}
+
+extern "x86-interrupt" fn keyboard_interrupt_handler(_stack_frame: &mut InterruptStackFrame) {
+    crate::arch::x86_64::keyboard::handle_interrupt();
+    crate::arch::x86_64::pic::notify_end_of_interrupt(33);
 }

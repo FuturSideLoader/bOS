@@ -18,11 +18,25 @@ _start:
 
     mov esp, stack_top
 
+    call enable_sse
     call setup_page_tables
     call enable_paging
 
     lgdt [gdt64.pointer]
     jmp gdt64.code:long_mode_start
+
+enable_sse:
+    mov eax, cr0
+    and eax, ~(1 << 2)
+    or eax, 1 << 1
+    mov cr0, eax
+
+    mov eax, cr4
+    or eax, (1 << 9) | (1 << 10)
+    mov cr4, eax
+
+    fninit
+    ret
 
 setup_page_tables:
     mov eax, p3_table

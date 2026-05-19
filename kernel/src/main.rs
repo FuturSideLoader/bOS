@@ -1,11 +1,17 @@
 #![no_std]
 #![no_main]
 #![feature(abi_x86_interrupt)]
+#![feature(alloc_error_handler)]
+
+extern crate alloc;
 
 mod arch;
 mod multiboot;
+mod sched;
+mod shell;
 mod vga;
 
+use core::alloc::Layout;
 use core::panic::PanicInfo;
 
 #[no_mangle]
@@ -20,13 +26,10 @@ pub extern "C" fn kernel_main(multiboot_magic: u32, multiboot_info_address: u32)
         arch::halt_loop();
     }
 
-    boot_info.print_summary();
-    boot_info.print_memory_map();
-
     arch::init();
     arch::memory::init(&boot_info);
-
-    vga::print("Kernel initialized successfully.\n");
+    sched::init();
+    shell::init();
 
     arch::halt_loop();
 }
@@ -35,6 +38,12 @@ pub extern "C" fn kernel_main(multiboot_magic: u32, multiboot_info_address: u32)
 fn panic(_info: &PanicInfo) -> ! {
     vga::clear_screen();
     vga::print("bOS kernel panic");
+    arch::halt_loop();
+}
 
+#[alloc_error_handler]
+fn alloc_error(_layout: Layout) -> ! {
+    vga::clear_screen();
+    vga::print("bOS allocation error");
     arch::halt_loop();
 }

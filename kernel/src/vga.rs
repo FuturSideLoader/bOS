@@ -21,10 +21,15 @@ pub fn clear_screen() {
 
 pub fn print(text: &str) {
     for byte in text.bytes() {
-        match byte {
-            b'\n' => new_line(),
-            byte => write_byte(byte),
-        }
+        print_char(byte);
+    }
+}
+
+pub fn print_char(character: u8) {
+    match character {
+        b'\n' => new_line(),
+        8 => backspace(),
+        byte => write_byte(byte),
     }
 }
 
@@ -33,12 +38,24 @@ pub fn print_hex(value: u64) {
 
     for i in (0..16).rev() {
         let nibble = ((value >> (i * 4)) & 0xF) as u8;
+
         let character = match nibble {
             0..=9 => b'0' + nibble,
             _ => b'A' + (nibble - 10),
         };
 
         write_byte(character);
+    }
+}
+
+pub fn backspace() {
+    unsafe {
+        if CURSOR_X == 0 {
+            return;
+        }
+
+        CURSOR_X -= 1;
+        write_cell(CURSOR_X, CURSOR_Y, b' ', VGA_COLOR);
     }
 }
 
@@ -49,7 +66,6 @@ fn write_byte(byte: u8) {
         }
 
         write_cell(CURSOR_X, CURSOR_Y, byte, VGA_COLOR);
-
         CURSOR_X += 1;
     }
 }
@@ -59,10 +75,32 @@ fn new_line() {
         CURSOR_X = 0;
 
         if CURSOR_Y + 1 >= VGA_HEIGHT {
-            clear_screen();
+            scroll_up();
         } else {
             CURSOR_Y += 1;
         }
+    }
+}
+
+fn scroll_up() {
+    for y in 1..VGA_HEIGHT {
+        for x in 0..VGA_WIDTH {
+            let from = (y * VGA_WIDTH + x) * 2;
+            let to = ((y - 1) * VGA_WIDTH + x) * 2;
+
+            unsafe {
+                *VGA_BUFFER.offset(to as isize) = *VGA_BUFFER.offset(from as isize);
+                *VGA_BUFFER.offset((to + 1) as isize) = *VGA_BUFFER.offset((from + 1) as isize);
+            }
+        }
+    }
+
+    for x in 0..VGA_WIDTH {
+        write_cell(x, VGA_HEIGHT - 1, b' ', VGA_COLOR);
+    }
+
+    unsafe {
+        CURSOR_Y = VGA_HEIGHT - 1;
     }
 }
 
