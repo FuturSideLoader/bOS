@@ -13,6 +13,9 @@ extern kernel_main
 _start:
     cli
 
+    mov [multiboot_magic], eax
+    mov [multiboot_info], ebx
+
     mov esp, stack_top
 
     call setup_page_tables
@@ -75,6 +78,9 @@ long_mode_start:
 
     mov rsp, stack_top
 
+    mov edi, [multiboot_magic]
+    mov esi, [multiboot_info]
+
     call kernel_main
 
 .hang:
@@ -82,6 +88,7 @@ long_mode_start:
     jmp .hang
 
 section .bss
+
 align 4096
 p4_table:
     resb 4096
@@ -89,6 +96,12 @@ p3_table:
     resb 4096
 p2_table:
     resb 4096
+
+align 8
+multiboot_magic:
+    resd 1
+multiboot_info:
+    resd 1
 
 align 16
 stack_bottom:

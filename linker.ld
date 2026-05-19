@@ -4,6 +4,8 @@ SECTIONS
 {
     . = 1M;
 
+    __kernel_start = .;
+
     .multiboot ALIGN(4K) :
     {
         *(.multiboot)
@@ -29,4 +31,6 @@ SECTIONS
         *(COMMON)
         *(.bss*)
     }
+
+    __kernel_end = .;
 }
