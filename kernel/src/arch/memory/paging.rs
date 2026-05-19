@@ -1,4 +1,5 @@
 use crate::vga;
+use crate::arch::memory::frame_allocator;
 
 const PAGE_TABLE_ENTRY_COUNT: usize = 512;
 
@@ -51,6 +52,12 @@ impl PageTable {
     pub fn entry_mut(&mut self, index: usize) -> &mut PageTableEntry {
         &mut self.entries[index]
     }
+
+    pub fn clear(&mut self) {
+        for entry in self.entries.iter_mut() {
+            *entry = PageTableEntry::empty();
+    }
+}
 }
 
 pub struct PageTableFlags;
@@ -65,6 +72,10 @@ impl PageTableFlags {
     pub const DIRTY: u64 = 1 << 6;
     pub const HUGE_PAGE: u64 = 1 << 7;
     pub const GLOBAL: u64 = 1 << 8;
+}
+
+pub fn init() {
+    vga::print("Paging initialized.\n");
 }
 
 pub fn print_current_page_table() {
@@ -334,8 +345,74 @@ pub fn map_2mb_page(virtual_address: u64, physical_address: u64, flags: u64) -> 
     true
 }
 
+pub fn map_4kb_page(virtual_address: u64, physical_address: u64, flags: u64) -> bool {
+    if virtual_address & 0xFFF != 0 {
+        vga::print("map_4kb_page failed: virtual address not aligned.\n");
+        return false;
+    }
+
+    if physical_address & 0xFFF != 0 {
+        vga::print("map_4kb_page failed: physical address not aligned.\n");
+        return false;
+    }
+
+    let virtual_address = VirtualAddress::new(virtual_address);
+    let pml4 = active_pml4_table();
+
+    let pdpt = match ensure_next_table(pml4, virtual_address.pml4_index()) {
+        Some(table) => table,
+        None => return false,
+    };
+
+    let pd = match ensure_next_table(pdpt, virtual_address.pdpt_index()) {
+        Some(table) => table,
+        None => return false,
+    };
+
+    let pt = match ensure_next_table(pd, virtual_address.pd_index()) {
+        Some(table) => table,
+        None => return false,
+    };
+
+    let entry = pt.entry_mut(virtual_address.pt_index());
+    *entry = PageTableEntry::new(physical_address, flags | PageTableFlags::PRESENT);
+
+    flush_tlb_single(virtual_address.value);
+
+    true
+}
+
+fn ensure_next_table(table: &mut PageTable, index: usize) -> Option<&'static mut PageTable> {
+    let entry = table.entry_mut(index);
+
+    if entry.is_present() {
+        return Some(unsafe { &mut *(entry.address() as *mut PageTable) });
+    }
+
+    let frame = frame_allocator::allocate_frame()?;
+    let new_table = unsafe { &mut *(frame as *mut PageTable) };
+
+    new_table.clear();
+
+    *entry = PageTableEntry::new(frame, PageTableFlags::PRESENT | PageTableFlags::WRITABLE);
+
+    Some(new_table)
+}
+
 fn flush_tlb_single(address: u64) {
     unsafe {
         core::arch::asm!("invlpg [{}]", in(reg) address);
     }
+}
+
+pub fn create_empty_page_table() -> Option<&'static mut PageTable> {
+    let frame = frame_allocator::allocate_frame()?;
+
+    let table = unsafe {
+        &mut *(frame as *mut PageTable)
+    };
+
+    table.clear();
+
+    Some(table)
 }

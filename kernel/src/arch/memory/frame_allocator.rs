@@ -106,6 +106,15 @@ pub fn allocate_frame() -> Option<u64> {
     }
 }
 
+pub fn print_state() {
+    vga::print("Frame allocator state:\n");
+    vga::print("NEXT_FREE_FRAME: ");
+    vga::print_hex(unsafe { NEXT_FREE_FRAME });
+    vga::print("\nEND_FRAME: ");
+    vga::print_hex(unsafe { END_FRAME });
+    vga::print("\n");
+}
+
 fn reset_reserved_regions() {
     unsafe {
         RESERVED_REGION_COUNT = 0;
@@ -186,4 +195,8 @@ fn align_up(value: u64, alignment: u64) -> u64 {
 
 fn align_down(value: u64, alignment: u64) -> u64 {
     value & !(alignment - 1)
+}
+
+pub fn reserve_region_public(start: u64, end: u64) {
+    reserve_region(start, end);
 }
